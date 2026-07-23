@@ -5,8 +5,8 @@ import { spacing } from "../../src/theme";
 export default function OfficeDashboardScreen() {
   return (
     <View style={styles.container}>
-      <ScreenHeader title="Dispatch Board" subtitle="All technician jobs" />
-      <EmptyState message="No jobs scheduled yet. Create a job to get started." />
+      <ScreenHeader title="Dashboard" subtitle="Today at a glance" />
+      <EmptyState message="Job summaries and key numbers will appear here." />
     </View>
   );
 }

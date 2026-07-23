@@ -1,19 +1,5 @@
-import { StyleSheet, View } from "react-native";
-import { EmptyState, ScreenHeader } from "../../src/components";
-import { spacing } from "../../src/theme";
+import { Redirect } from "expo-router";
 
-export default function AdminDashboardScreen() {
-  return (
-    <View style={styles.container}>
-      <ScreenHeader title="Admin" subtitle="Live map, routes, and user management" />
-      <EmptyState message="Live technician map will appear here once locations are being tracked." />
-    </View>
-  );
+export default function AdminIndex() {
+  return <Redirect href="/admin/users" />;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingHorizontal: spacing.lg,
-  },
-});
