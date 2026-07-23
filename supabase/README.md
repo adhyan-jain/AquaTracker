@@ -34,15 +34,72 @@ in filename order:
 ## No self-signup — accounts are admin-provisioned
 
 There is no `allowed_users` table and no OAuth trigger in this schema.
-Every account is created directly by an admin, through a service-role
-edge function (see the project's auth rules in `CLAUDE.md`). That
-function is not built yet as of this migration set.
+Every account is created directly by an admin, through the
+`admin-create-user` edge function (see `supabase/functions/`), which
+verifies the caller is an admin server-side before doing anything.
 
 **Before anyone can log in**, the two initial admin accounts must be
-seeded once, directly via SQL/script, by the project owner — not through
-any in-app flow (see Phase 2 of the project plan). Until that script
-exists and has been run, the `users` table has no rows and nobody can
-authenticate.
+seeded once, directly via script, by the project owner — not through any
+in-app flow, since `admin-create-user` itself requires an existing admin
+to call it. Use `supabase/seed-admins.ts`:
+
+```bash
+# local dev — get the service role key from `supabase status`
+SUPABASE_URL=http://127.0.0.1:54321 \
+SUPABASE_SERVICE_ROLE_KEY=<service-role-key> \
+deno run --allow-net --allow-env supabase/seed-admins.ts
+
+# hosted project — service role key from Project Settings > API
+SUPABASE_URL=https://<project-ref>.supabase.co \
+SUPABASE_SERVICE_ROLE_KEY=<service-role-key> \
+deno run --allow-net --allow-env supabase/seed-admins.ts
+```
+
+Edit the `INITIAL_ADMINS` array in that script with the real phone
+numbers/names before running it. It prints each temp password once —
+hand them to the two admins directly, don't store them anywhere. Each
+seeded account has `must_change_password = true`, so they're forced
+through the change-password screen on first login, same as any
+admin-created account.
+
+Until this script has been run, the `users` table has no rows and nobody
+can authenticate.
+
+## Edge Functions
+
+`supabase/functions/`:
+
+- `admin-create-user` — creates a staff account (phone, name, role).
+  Caller must be an authenticated admin (verified server-side against
+  the `users` table, not trusted from the client). Generates a random
+  temp password, creates the auth user, inserts the `users` row, logs to
+  `activity_log`, and returns the temp password once.
+- `login` — wraps Supabase's phone/password sign-in with server-side
+  rate limiting: checks `locked_until`/`failed_login_attempts` before
+  attempting auth, locks the account for 15 minutes after 5 failed
+  attempts, resets the counter on success. Returns a session
+  (access/refresh token) for the client to hand to
+  `supabase.auth.setSession(...)`.
+- `change-password` — requires an authenticated session, enforces an
+  8-character minimum server-side, updates the auth password, and clears
+  `must_change_password`.
+
+All three use the service role key, which is only ever read from the
+Edge Function runtime's own environment (`SUPABASE_SERVICE_ROLE_KEY`) —
+it must never be set as an `EXPO_PUBLIC_*` variable or otherwise ship in
+the app bundle.
+
+Serve locally:
+
+```bash
+supabase functions serve
+```
+
+Deploy:
+
+```bash
+supabase functions deploy admin-create-user login change-password
+```
 
 ## RLS notes
 
