@@ -12,6 +12,21 @@ Add an entry whenever you knowingly cut a corner; remove/check off when fixed.
       since it's a desktop-browser internal tool, but revisit if the
       threat model changes (e.g. shared/kiosk machines in the office).
 
+- [ ] **Auth edge functions (`admin-create-user`, `login`,
+      `change-password`) have not been run end-to-end against a live
+      Supabase project.** `supabase start` couldn't complete in this dev
+      environment (Docker image pulls for `postgres`, `edge-runtime`, and
+      `studio` hit intermittent TLS certificate errors, and the images
+      are large). What's actually verified: the code type-checks and
+      lints cleanly, and the logic has been traced by hand (lockout
+      counting, column guards, temp password generation). What's NOT
+      verified: an actual `admin-create-user` call creating a working
+      login, the 5-attempt lockout firing for real, or forced
+      password-change actually unblocking navigation. Run the manual
+      test loop in `supabase/README.md` against a real project (or a
+      machine where `supabase start` succeeds) before trusting this in
+      production.
+
 ## Database / RLS
 
 - [ ] **Column-level restrictions on `jobs` and `users` are enforced by

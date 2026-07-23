@@ -101,6 +101,30 @@ Deploy:
 supabase functions deploy admin-create-user login change-password
 ```
 
+## Manual test loop (do this before trusting the auth flow)
+
+Not yet run end-to-end in this environment (`supabase start` couldn't
+complete locally — see `TECH_DEBT.md`). Once you have a working local or
+hosted project:
+
+1. `supabase start` (or link a hosted project), apply migrations, deploy
+   the three edge functions.
+2. Run `seed-admins.ts` to create the two initial admins.
+3. Log in as an admin at `/auth/login` with the printed temp password —
+   confirm you land on the forced change-password screen and can't
+   navigate anywhere else until you set a new password.
+4. As that admin, go to `/admin/users` and create a technician account.
+   Confirm the temp password is shown once with a working copy button.
+5. On a second session (different browser/device or incognito), log in
+   as the new technician with the temp password — confirm the same
+   forced change-password gate, and that after changing it you land on
+   `/technician`, not `/office` or `/admin`.
+6. Deliberately fail the technician's password 5 times in a row — confirm
+   the 6th attempt (even with the correct password) is rejected with a
+   lockout message, and that it clears after the 15-minute window (or
+   after manually clearing `locked_until` in the `users` table for a
+   faster test).
+
 ## RLS notes
 
 - `job_otps` has no client-facing policies at all — only the service
