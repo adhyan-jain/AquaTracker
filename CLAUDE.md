@@ -1,5 +1,7 @@
 # Project rules for Claude Code
 
+Do not overcomplicate the folder structure, keep it easy to navigate. No unecessary folders.
+
 ## Stack
 
 Expo (React Native) + TypeScript, Supabase (Postgres/Auth/Storage/Edge
