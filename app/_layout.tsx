@@ -36,7 +36,7 @@ function RootNavigator() {
     }
 
     if (group === "technician" && user.role !== "technician") {
-      router.replace(user.role === "admin" ? "/office" : "/office");
+      router.replace("/office");
       return;
     }
 

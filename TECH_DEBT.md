@@ -12,20 +12,32 @@ Add an entry whenever you knowingly cut a corner; remove/check off when fixed.
       since it's a desktop-browser internal tool, but revisit if the
       threat model changes (e.g. shared/kiosk machines in the office).
 
-- [ ] **Auth edge functions (`admin-create-user`, `login`,
-      `change-password`) have not been run end-to-end against a live
-      Supabase project.** `supabase start` couldn't complete in this dev
-      environment (Docker image pulls for `postgres`, `edge-runtime`, and
-      `studio` hit intermittent TLS certificate errors, and the images
-      are large). What's actually verified: the code type-checks and
-      lints cleanly, and the logic has been traced by hand (lockout
-      counting, column guards, temp password generation). What's NOT
-      verified: an actual `admin-create-user` call creating a working
-      login, the 5-attempt lockout firing for real, or forced
-      password-change actually unblocking navigation. Run the manual
-      test loop in `supabase/README.md` against a real project (or a
-      machine where `supabase start` succeeds) before trusting this in
-      production.
+- [ ] **The auth edge functions were verified against a hand-assembled
+      stack, not `supabase start`.** `supabase start` still can't
+      complete here — the `supabase/postgres` image pull stalls
+      indefinitely (other images from the same registry pull fine, so
+      it's that image, not the network). The three functions were
+      instead run against real GoTrue + real PostgREST + stock
+      `postgres:16` with the project's own migrations applied, driving
+      the actual function source. What that covers: admin seeding,
+      admin/technician login, forced password change, admin-create-user
+      (including the 403 for non-admins), the 5-attempt lockout, lockout
+      expiry, inactive accounts, and the generic "unknown phone"
+      message. It found and fixed a real bug (see the `login` note in
+      git history: sign-in on the shared admin client silently
+      downgraded later writes off the service role).
+      What's still NOT verified: the Deno edge runtime itself, Kong
+      routing, storage policies, and the client-side navigation gate
+      (that `must_change_password` actually blocks other screens in the
+      running app — the server side of it is verified). Re-run the loop
+      in `supabase/README.md` on a machine where `supabase start`
+      succeeds before production.
+
+- [ ] **`users_select_all` lets any authenticated staff member read
+      every `users` row**, including `failed_login_attempts`,
+      `locked_until`, and `push_token`. Technicians only need their own
+      row plus perhaps names of colleagues. Tighten to a column-limited
+      view or per-role policy before production.
 
 ## Database / RLS
 

@@ -103,9 +103,12 @@ supabase functions deploy admin-create-user login change-password
 
 ## Manual test loop (do this before trusting the auth flow)
 
-Not yet run end-to-end in this environment (`supabase start` couldn't
-complete locally — see `TECH_DEBT.md`). Once you have a working local or
-hosted project:
+The server side of this loop has been run end-to-end against real GoTrue
+and PostgREST (see `TECH_DEBT.md` for exactly what was and wasn't
+covered, and why it wasn't plain `supabase start`). Steps 3 and 5 below
+also assert client-side navigation behaviour, which has *not* been
+exercised in a running app yet — do those by hand. Once you have a
+working local or hosted project:
 
 1. `supabase start` (or link a hosted project), apply migrations, deploy
    the three edge functions.

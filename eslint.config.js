@@ -7,6 +7,8 @@ module.exports = defineConfig([
   expoConfig,
   eslintConfigPrettier,
   {
-    ignores: ["dist/*"],
+    // supabase/ is Deno code (npm: specifiers, Deno globals), not part of the
+    // Expo bundle — this config's resolver can't make sense of it.
+    ignores: ["dist/*", "supabase/*"],
   },
 ]);

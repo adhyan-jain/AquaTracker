@@ -36,7 +36,11 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: GENERIC_INVALID_MESSAGE }, 401);
     }
 
-    if (profile.locked_until && new Date(profile.locked_until).getTime() > Date.now()) {
+    const lockExpired = Boolean(
+      profile.locked_until && new Date(profile.locked_until).getTime() <= Date.now(),
+    );
+
+    if (profile.locked_until && !lockExpired) {
       return jsonResponse(
         {
           error: `Too many failed attempts. Try again in ${minutesRemaining(profile.locked_until)} minute(s).`,
@@ -46,20 +50,31 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Once a lockout window has passed, the person gets a fresh set of
+    // attempts — otherwise the stale counter would relock them on the very
+    // next mistake.
+    const priorFailedAttempts = lockExpired ? 0 : (profile.failed_login_attempts ?? 0);
+
     if (!profile.is_active) {
       return jsonResponse({ error: "This account has been deactivated. Contact your admin." }, 403);
     }
 
-    const { data: signInData, error: signInError } = await admin.auth.signInWithPassword({
+    // Sign in on a SEPARATE client. supabase-js stores the resulting session
+    // on whichever client performed the sign-in and uses it for that client's
+    // later requests — doing this on `admin` would silently downgrade every
+    // subsequent write from the service role to the just-signed-in user, and
+    // the users column guard would then reject the counter reset below.
+    const signInClient = createAdminClient();
+    const { data: signInData, error: signInError } = await signInClient.auth.signInWithPassword({
       phone,
       password,
     });
 
     if (signInError || !signInData.session) {
-      const nextFailedAttempts = (profile.failed_login_attempts ?? 0) + 1;
+      const nextFailedAttempts = priorFailedAttempts + 1;
       const shouldLock = nextFailedAttempts >= MAX_FAILED_ATTEMPTS;
 
-      await admin
+      const { error: counterError } = await admin
         .from("users")
         .update({
           failed_login_attempts: nextFailedAttempts,
@@ -68,6 +83,12 @@ Deno.serve(async (req) => {
             : null,
         })
         .eq("id", profile.id);
+
+      // A silent failure here would disable rate limiting entirely, so it
+      // must be loud even though the response to the caller is unchanged.
+      if (counterError) {
+        console.error("failed to record failed login attempt", counterError.message);
+      }
 
       if (shouldLock) {
         return jsonResponse(
@@ -79,10 +100,16 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: GENERIC_INVALID_MESSAGE }, 401);
     }
 
-    await admin
+    const { error: resetError } = await admin
       .from("users")
       .update({ failed_login_attempts: 0, locked_until: null })
       .eq("id", profile.id);
+
+    // If this stops working, attempts accumulate across successful logins and
+    // everyone eventually locks out permanently — worth shouting about.
+    if (resetError) {
+      console.error("failed to reset login attempt counter", resetError.message);
+    }
 
     await admin.from("activity_log").insert({
       actor_id: profile.id,

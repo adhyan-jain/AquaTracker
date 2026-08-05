@@ -7,7 +7,7 @@
 //
 //   SUPABASE_URL=http://127.0.0.1:54321 \
 //   SUPABASE_SERVICE_ROLE_KEY=<service-role-key-from-supabase-status> \
-//   deno run --allow-net --allow-env supabase/scripts/seed-admins.ts
+//   deno run --allow-net --allow-env supabase/seed-admins.ts
 //
 // Never run this against production with a service role key that ends up
 // in shell history you don't control, and never commit the key anywhere.
