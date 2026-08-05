@@ -10,3 +10,5 @@ export { ScreenHeader } from "./ScreenHeader";
 export type { ScreenHeaderProps } from "./ScreenHeader";
 export { EmptyState } from "./EmptyState";
 export type { EmptyStateProps } from "./EmptyState";
+export { Select } from "./Select";
+export type { SelectProps, SelectOption } from "./Select";

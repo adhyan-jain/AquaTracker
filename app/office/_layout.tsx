@@ -69,6 +69,11 @@ export default function OfficeTabsLayout() {
           tabBarLabel: ({ focused }) => <TabLabel focused={focused}>Admin</TabLabel>,
         }}
       />
+
+      {/* Reached from the lists above, not tabs of their own. */}
+      <Tabs.Screen name="customer-form" options={{ href: null }} />
+      <Tabs.Screen name="job-form" options={{ href: null }} />
+      <Tabs.Screen name="job-detail" options={{ href: null }} />
     </Tabs>
   );
 }

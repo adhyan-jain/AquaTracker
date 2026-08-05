@@ -60,6 +60,22 @@ Add an entry whenever you knowingly cut a corner; remove/check off when fixed.
       `jobs`, `customers`, `amc_contracts`. If new tables gain an
       `updated_at` column, remember to attach `set_updated_at()`.
 
+## Customers / Jobs
+
+- [ ] **Dates and times are typed as text, not picked.** The job form
+      takes `YYYY-MM-DD` and 24-hour `HH:MM` in plain `TextField`s
+      (validated client-side, and the DB rejects an end-before-start
+      window). That's workable but not what a middle-aged office user
+      standing at a desk deserves — swap in a real date/time picker
+      that works on both native and web.
+- [ ] **No pagination on the customer or job lists.** Both fetch every
+      matching row. Fine at a few hundred rows, not at a few thousand —
+      add range-based paging (and server-side sorting for the desktop
+      job table, which currently can't be re-sorted by column).
+- [ ] **Job lists refetch wholesale on focus.** Simple and always
+      correct, but it re-queries on every tab switch. Worth a proper
+      cache / realtime subscription once the screens settle.
+
 ## Maps
 
 - [ ] **MapLibre only installed for native; no `Map.web.tsx` yet.**
