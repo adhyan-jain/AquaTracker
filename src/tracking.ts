@@ -57,12 +57,14 @@ function allowed(d: Duty | undefined, at: number) {
   return !!d.starts_at && !!d.ends_at && d.sharing && at >= Date.parse(d.starts_at) && at < Date.parse(d.ends_at)
 }
 
+/** Sends what is waiting. Answers with how often the office now wants a position, if it said. */
 async function send() {
+  let every: number | undefined
   for (;;) {
     const queue = await read<Ping[]>('queue', [])
-    if (!queue.length) return
+    if (!queue.length) return every
     const batch = queue.slice(0, 200)
-    await ask('/tech/pings', { pings: batch })
+    every = (await ask('/tech/pings', { pings: batch })).ping_minutes
     await write('queue', queue.slice(batch.length))
   }
 }
@@ -76,7 +78,9 @@ async function record(locations: Location.LocationObject[]) {
   }))
   if (found.length) await write('queue', [...(await read<Ping[]>('queue', [])), ...found].slice(-MOST))
   try {
-    await send()
+    const every = await send()
+    // The office changed the interval: start again with it, without waiting for the app to be opened.
+    if (every && every !== (await read('every', 5))) await begin(every)
   } catch {
     // No signal or signed out: they stay on the phone, marked as late, for the next time.
     await write('queue', (await read<Ping[]>('queue', [])).map((p) => ({ ...p, queued: true })))
@@ -93,11 +97,11 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TASK, async ({ 
 
 const running = () => Location.hasStartedLocationUpdatesAsync(TASK)
 
-async function begin() {
-  const d = await duty()
+async function begin(asked?: number) {
+  const every = asked ?? ((await duty())?.ping_minutes || 5)
   await Location.startLocationUpdatesAsync(TASK, {
     accuracy: Location.Accuracy.High, // GPS: a fix every few minutes costs little and routes stay true
-    timeInterval: (d?.ping_minutes || 5) * 60_000,
+    timeInterval: every * 60_000,
     distanceInterval: 0,
     pausesUpdatesAutomatically: false,
     foregroundService: {
@@ -107,6 +111,7 @@ async function begin() {
       killServiceOnDestroy: false, // swiping the app away must not end the route
     },
   })
+  await write('every', every)
 }
 
 /** What the screens say the technician chose: share, or do not. */
