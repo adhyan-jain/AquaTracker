@@ -1,0 +1,48 @@
+diff --git a/node_modules/expo-location/android/src/main/java/expo/modules/location/records/LocationArguments.kt b/node_modules/expo-location/android/src/main/java/expo/modules/location/records/LocationArguments.kt
+--- a/node_modules/expo-location/android/src/main/java/expo/modules/location/records/LocationArguments.kt
++++ b/node_modules/expo-location/android/src/main/java/expo/modules/location/records/LocationArguments.kt
+@@ -44,9 +44,11 @@
+ ) : Record, Serializable {
+   constructor(map: Map<String, Any?>) : this(
+     accuracy = map["accuracy"] as? Int ?: ACCURACY_BALANCED,
+-    distanceInterval = map["distanceInterval"] as? Int?,
++    distanceInterval = (map["distanceInterval"] as? Number)?.toInt(),
+     mayShowUserSettingsDialog = map["mayShowUserSettingsDialog"] as? Boolean? ?: true,
+-    timeInterval = map["timeInterval"] as? Long
++    // AquaOps: saved options come back with a small number as Int; as a Long only, the interval was lost
++    // after a restart and positions were taken every 2 seconds.
++    timeInterval = (map["timeInterval"] as? Number)?.toLong()
+   )
+ }
+ 
+diff --git a/node_modules/expo-location/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt b/node_modules/expo-location/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
+--- a/node_modules/expo-location/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
++++ b/node_modules/expo-location/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
+@@ -178,7 +178,12 @@
+     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+       return
+     }
+-    if (!AppForegroundedSingleton.isForegrounded) {
++    // AquaOps: after a restart of the phone the app is not on screen, and without the service Android allows
++    // only a few positions an hour. "Allow all the time" lets the service start from the background.
++    val context = context ?: return
++    val always = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
++      context.checkSelfPermission(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
++    if (!AppForegroundedSingleton.isForegrounded && !always) {
+       Log.w(TAG, "Foreground location task cannot be started while the app is in the background!")
+       return
+     }
+@@ -211,7 +216,12 @@
+       extras.putString("taskName", task.name)
+       extras.putBoolean("killService", serviceOptions.getBoolean("killServiceOnDestroy", false))
+       serviceIntent.putExtras(extras)
+-      context.startForegroundService(serviceIntent)
++      try {
++        context.startForegroundService(serviceIntent)
++      } catch (e: Exception) { // Android refused: the positions still come, only less often
++        Log.w(TAG, "Could not start the location service: " + e.message)
++        return
++      }
+       context.bindService(
+         serviceIntent,
+         object : ServiceConnection {
